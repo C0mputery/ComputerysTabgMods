@@ -10,7 +10,7 @@ namespace ComputerysBetterShop;
 [BepInPlugin(PluginInfo.PLUGIN_GUID, PluginInfo.PLUGIN_NAME, PluginInfo.PLUGIN_VERSION)]
 public class Plugin : BaseUnityPlugin {
     public new static ManualLogSource Logger;
-    
+
     private void Awake() {
         Logger = base.Logger;
         Logger.LogInfo($"Plugin {PluginInfo.PLUGIN_GUID} is loaded!");
@@ -20,7 +20,7 @@ public class Plugin : BaseUnityPlugin {
         Logger.LogInfo("Applied patches.");
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
-    
+
     private void OnSceneLoaded(Scene scene, LoadSceneMode sceneLoad) {
         if (scene.name == "MainMenu") {
             GameObject featured = GameObject.Find("MainMenuCamPivot/MainMenuCam/UICAM/Canvas/Store/MainStore/Featured");

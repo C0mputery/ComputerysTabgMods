@@ -25,31 +25,31 @@ public static class BasicCommands {
             else { PlayerInteractionHelper.PrivateMessageOrServerLog($"No description found for command: {commandName}", sender); }
         }
     }
-    
+
     [ChatCommand("list", "Lists all connected players.", 0)]
     public static void ListCommand(string[] arguments, TABGPlayerServer? sender) {
         ServerClient world = WorldHelper.GetWorld();
-        
+
         bool showIDs = sender == null || ChatCommandManager.GetUserPermissionLevel(sender) >= 1;
         List<TABGPlayerServer> players = world.GameRoomReference.PlayersAndSpectators().ToList();
         IEnumerable<string> entries = players.Select(player => showIDs ? $"{player.PlayerName} ({player.PlayerIndex})" : player.PlayerName);
         PlayerInteractionHelper.PrivateMessageOrServerLog($"{players.Count} players: {string.Join(", ", entries)}", sender);
     }
-    
+
     [ChatCommand("start", "Starts the game with default countdown or specified countdown in seconds.", 1)]
     public static void StartCommand(string[] arguments, TABGPlayerServer? sender) {
         ServerClient world = WorldHelper.GetWorld();
-        
+
         if (world.GameRoomReference.CurrentGameState != GameState.WaitingForPlayers && world.GameRoomReference.CurrentGameState != GameState.CountDown) {
             PlayerInteractionHelper.PrivateMessageOrServerLog("Game is already in progress.", sender);
             return;
         }
-        
+
         if (arguments.Length < 1) {
             world.GameRoomReference.StartCountDown();
             return;
         }
-        
+
         if (!float.TryParse(arguments[0], out float timeInSeconds) || timeInSeconds < 0) {
             PlayerInteractionHelper.PrivateMessageOrServerLog("Invalid time specified. Must be a non-negative number.", sender);
             return;
@@ -57,16 +57,16 @@ public static class BasicCommands {
         if (timeInSeconds == 0) {
             timeInSeconds = float.Epsilon;
         }
-        
+
         world.GameRoomReference.StartCountDown(timeInSeconds);
     }
-    
+
     [ChatCommand("give", "Gives an item. Usage: /give <item_id> [quantity] or from the server: give <player_name|player_id> <item_id> [quantity]", 10)]
     public static void GiveCommand(string[] arguments, TABGPlayerServer? sender) {
         const int maxGiveQuantity = 25500;
-        
+
         ServerClient world = WorldHelper.GetWorld();
-        
+
         bool isNonPlayerSender = sender == null;
         int requiredArgumentCount = isNonPlayerSender ? 2 : 1;
         if (arguments.Length < requiredArgumentCount) {
@@ -74,19 +74,19 @@ public static class BasicCommands {
             PlayerInteractionHelper.PrivateMessageOrServerLog(usage, sender);
             return;
         }
-        
+
         TABGPlayerServer? targetPlayer = sender;
         string[] itemArguments = arguments;
         if (targetPlayer == null) {
             if (!SearchHelper.TryGetPlayerByNameOrID(arguments[0], sender, out targetPlayer)) { return; }
             itemArguments = arguments.Skip(1).ToArray();
         }
-        
+
         if (!int.TryParse(itemArguments[0], out int itemID)) {
             PlayerInteractionHelper.PrivateMessageOrServerLog("Invalid item ID. Must be a number.", sender);
             return;
         }
-        
+
         int quantity = 1;
         bool hasQuantityArgument = itemArguments.Length > 1;
         if (hasQuantityArgument) {
@@ -96,11 +96,11 @@ public static class BasicCommands {
             }
             quantity = Math.Min(parsedQuantity, maxGiveQuantity);
         }
-        
+
         for (int remaining = quantity; remaining > 0; remaining -= byte.MaxValue) {
             world.GivePlayerWeapon(targetPlayer.PlayerIndex, itemID, (byte)Math.Min(remaining, byte.MaxValue));
         }
-        
+
         PlayerInteractionHelper.PrivateMessageOrServerLog($"Gave item {itemID} x{quantity} to {targetPlayer.PlayerName}", sender);
     }
 }

@@ -9,16 +9,16 @@ namespace ComputeryLib.ServerFailFixes;
 [HarmonyPatch]
 internal static class UninitializedConnectionFix {
     private static readonly HashSet<NetworkConnection> RoomInitedConnections = [];
-    
+
     [HarmonyPrepare] private static bool OnlyWhenRelay() { return GameSettingsUtility.Relay; }
-    
+
     [HarmonyPrefix]
     [HarmonyPatch(typeof(RoomInitRequestCommand), nameof(RoomInitRequestCommand.Run))]
     private static void RememberRoomInit(ServerClient world, byte playerID) {
         UnityTransportServer transport = (UnityTransportServer)world.Server;
         if (transport.m_playerIDToConnection.TryGetValue(playerID, out NetworkConnection connection)) { RoomInitedConnections.Add(connection); }
     }
-    
+
     [HarmonyPrefix]
     [HarmonyPatch(typeof(ServerBase), nameof(ServerBase.InternalRecieve))]
     private static bool DropGameplayBeforeRoomInit(ServerBase __instance, byte[] buffer, byte peerID) {
@@ -28,7 +28,7 @@ internal static class UninitializedConnectionFix {
         if (code != EventCode.PlayerUpdate && code != EventCode.PlayerFire) { return true; }
         if (!transport.m_playerIDToConnection.TryGetValue(peerID, out NetworkConnection connection)) { return true; }
         if (RoomInitedConnections.Contains(connection)) { return true; }
-        
+
         Plugin.Logger.LogWarning($"Player ID {peerID} sent {code} without a RoomInit on this connection, disconnecting.");
         transport.DisconnectPlayer(peerID);
         return false;

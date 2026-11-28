@@ -14,17 +14,17 @@ internal static class EnetConnectionFixes {
     private static readonly Dictionary<uint, (Peer Peer, byte PlayerID)> PeerIDToPlayer = [];
     private static readonly HashSet<byte> UsedPlayerIDs = [];
     private static readonly List<uint> GonePeerIDBuffer = [];
-    
+
     [HarmonyPrepare] private static bool OnlyWhenEnet() { return !GameSettingsUtility.Relay; }
-    
+
     [HarmonyPostfix]
     [HarmonyPatch(typeof(ServerClient), nameof(ServerClient.OnApplicationQuit))]
     private static void DeinitializeOnQuit() { Library.Deinitialize(); } // Always deinitialize ENet on application quit rather than on server kill.
-    
+
     [HarmonyPostfix]
     [HarmonyPatch(nameof(EnetServer.StartServer))]
     private static void CaptureServer(EnetServer __instance) { _server = __instance; }
-    
+
     [HarmonyTranspiler]
     [HarmonyPatch(nameof(EnetServer.Update))]
     private static IEnumerable<CodeInstruction> UseMappedPlayerIDs(IEnumerable<CodeInstruction> instructions) {
@@ -32,7 +32,7 @@ internal static class EnetConnectionFixes {
         MethodInfo playerID = AccessTools.Method(typeof(EnetConnectionFixes), nameof(GetPlayerID));
         return instructions.MethodReplacer(peerID, playerID);
     }
-    
+
     [HarmonyPrefix]
     [HarmonyPatch(nameof(EnetServer.Update))]
     private static void ReleaseGonePeers(EnetServer __instance) {
@@ -40,7 +40,7 @@ internal static class EnetConnectionFixes {
         foreach (KeyValuePair<uint, (Peer Peer, byte PlayerID)> entry in PeerIDToPlayer) {
             if (IsGone(entry.Key, entry.Value.Peer)) { GonePeerIDBuffer.Add(entry.Key); }
         }
-        
+
         foreach (uint peerID in GonePeerIDBuffer) {
             byte playerID = PeerIDToPlayer[peerID].PlayerID;
             PeerIDToPlayer.Remove(peerID);
@@ -49,7 +49,7 @@ internal static class EnetConnectionFixes {
             __instance.m_IndexToENetPeerDic.Remove(playerID);
         }
     }
-    
+
     // Flush the server and do not de-init enet.
     [HarmonyPrefix]
     [HarmonyPatch(nameof(EnetServer.Kill))]
@@ -61,7 +61,7 @@ internal static class EnetConnectionFixes {
         ServerClient.m_Server = null; // We gotta remove this or it will try to reuse the disposed host.
         return false;
     }
-    
+
     [HarmonyPostfix]
     [HarmonyPatch(nameof(EnetServer.Kill))]
     private static void ClearPlayerIDs() {
@@ -69,17 +69,17 @@ internal static class EnetConnectionFixes {
         UsedPlayerIDs.Clear();
         _server = null;
     }
-    
+
     [HarmonyPrefix]
     [HarmonyPatch(typeof(GameRoom), nameof(GameRoom.FindPlayer), typeof(Peer))]
     private static bool FindPlayerByMappedID(GameRoom __instance, Peer peer, ref TABGPlayerServer? __result) {
         __result = __instance.FindPlayerOrSpectator((byte)GetPlayerID(ref peer));
         return false;
     }
-    
+
     private static uint GetPlayerID(ref Peer peer) {
         if (PeerIDToPlayer.TryGetValue(peer.ID, out (Peer Peer, byte PlayerID) mapped)) { return mapped.PlayerID; }
-        
+
         byte playerID = GetFreePlayerID();
         PeerIDToPlayer[peer.ID] = (peer, playerID);
         if (playerID == byte.MaxValue) {
@@ -87,12 +87,12 @@ internal static class EnetConnectionFixes {
             peer.DisconnectNow(0u);
             return playerID;
         }
-        
+
         UsedPlayerIDs.Add(playerID);
         Plugin.Logger.LogInfo($"Mapped ENet peer {peer.ID} to player ID {playerID}.");
         return playerID;
     }
-    
+
     private static byte GetFreePlayerID() {
         List<TABGPlayerServer> players = _server!.m_ServerHandler.GameRoomReference.Players;
         for (int id = 0; id < byte.MaxValue; id++) {
@@ -103,7 +103,7 @@ internal static class EnetConnectionFixes {
         }
         return byte.MaxValue;
     }
-    
+
     private static bool IsGone(uint peerID, Peer peer) {
 #pragma warning disable Harmony003
         return Native.enet_peer_get_id(peer.NativeData) != peerID;

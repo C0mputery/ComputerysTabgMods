@@ -13,15 +13,15 @@ internal static class DeadAttackerDesyncFix {
         const int attackerIndexOffset = 0;
         const int victimIndexOffset = 1;
         const int healthOffset = 2;
-        
+
         byte attackerIndex = msgData[attackerIndexOffset];
         if (senderIndex != attackerIndex) { return; }
-        
+
         GameRoom room = world.GameRoomReference;
         TABGPlayerServer? attacker = room.FindPlayerOrSpectator(attackerIndex);
         TABGPlayerServer? victim = room.FindPlayer(msgData[victimIndexOffset]);
         if (attacker == null || victim == null || !attacker.IsDead || victim.IsDead) { return; }
-        
+
         float clientHealth = BitConverter.ToSingle(msgData, healthOffset);
         if (clientHealth <= 0f && !victim.IsDowned) {
             Plugin.Logger.LogInfo($"Dead player {attacker.PlayerName} ({attackerIndex}) downed {victim.PlayerName} ({victim.PlayerIndex}) on their client, resyncing.");

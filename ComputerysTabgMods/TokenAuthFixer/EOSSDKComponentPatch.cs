@@ -18,7 +18,7 @@ public static class EOSSDKComponentPatch {
     /// Stops the code from trying to log in multiple times simultaneously, probably unnecessary :P
     /// </summary>
     public static bool LoginInProgress;
-    
+
     /// <summary>
     /// This prefix patch checks if the user token whenever the main menu loads.
     /// If it's expired it tries to log in again.
@@ -27,12 +27,12 @@ public static class EOSSDKComponentPatch {
     [HarmonyPatch(nameof(EOSSDKComponent.Awake))]
     public static void AwakePrefix() {
         if (EOSSDKComponent.s_PlatformInterface == null) { return; } // EOS not initialized yet
-        
+
         Result userToken = EOSSDKComponent.GetUserToken(out _); // Check the user token status
-        
+
         Plugin.Logger.LogInfo($"User token check returned {Enum.GetName(typeof(Result), userToken)}");
         if (userToken != Result.InvalidAuth) { return; }
-        
+
         // The login stuff is done the same way the EOSSDKComponent does it.
         LoginOptions loginOptions = new LoginOptions {
             Credentials = new Credentials {
@@ -40,12 +40,12 @@ public static class EOSSDKComponentPatch {
                 Type = ExternalCredentialType.SteamSessionTicket
             }
         };
-        
+
         if (LoginInProgress) {
             Plugin.Logger.LogInfo("Login already in progress, skipping re-login attempt.");
             return;
         }
-        
+
         LoginInProgress = true;
         EOSSDKComponent.s_PlatformInterface.GetConnectInterface().Login(
             ref loginOptions, null, delegate(ref LoginCallbackInfo loginCallbackInfo) {

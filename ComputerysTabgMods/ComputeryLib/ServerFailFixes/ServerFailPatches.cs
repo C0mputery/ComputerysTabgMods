@@ -17,15 +17,15 @@ internal static class ServerFailPatches {
     [HarmonyPatch(typeof(JobifiedUnityTransportServer), nameof(JobifiedUnityTransportServer.StartServer))] // this one is never used to my knowlage
     private static Exception StartServerFinalizer(Exception? __exception) {
         if (__exception == null) { return null!; }
-        
+
         // When the init fails we need to make sure the server does not try to use the half-initialized server instance.
         // Note, this does not scale and stuff.
         ServerClient.m_Server = null;
-        
+
         WorldHelper.GetWorld().Terminate(TerminateUtility.RestartTime, "Server failed to start properly. Terminating connection.");
         return __exception;
     }
-    
+
     /// <summary>
     /// Actually protect from malformed packets causing massive lag spikes and shit
     /// AND mAKE SURE THE PACKETS GET DISCARDED SO NO MEM LEAKS OMG LANDFALL PLEASE
@@ -38,7 +38,7 @@ internal static class ServerFailPatches {
         if (__exception != null) { Plugin.Logger.LogError(__exception); }
         return null!;
     }
-    
+
     /// <summary>
     /// ALRIGHT LANDFALL NEVER CHECKS IF THEY ARE GETTING A PLAYER FROM THE ACTUAL PLAYER OR ANOTHER PERSON CAUSING QUANTUM
     /// ENTANGLING
@@ -50,40 +50,42 @@ internal static class ServerFailPatches {
     [HarmonyPatch(typeof(ServerClient), nameof(ServerClient.HandleNetorkEvent))]
     private static IEnumerable<CodeInstruction> ValidatePlayerUpdateSender(IEnumerable<CodeInstruction> instructions) {
         CodeMatcher matcher = new CodeMatcher(instructions);
-        
+
         Type nestedType = typeof(ServerClient).GetNestedType("<>c__DisplayClass84_0", BindingFlags.NonPublic);
         FieldInfo sender = AccessTools.Field(nestedType, "sender");
-        
-        matcher.MatchForward(true,
+
+        matcher.MatchForward(
+            true,
             new CodeMatch(OpCodes.Ldloc_0),
             new CodeMatch(OpCodes.Ldfld, AccessTools.Field(nestedType, "serverData")),
             new CodeMatch(OpCodes.Ldarg_0),
             new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(PlayerUpdateCommand), nameof(PlayerUpdateCommand.Run)))
         );
-        
+
         matcher.InsertAndAdvance(
             new CodeInstruction(OpCodes.Ldloc_0),
             new CodeInstruction(OpCodes.Ldfld, sender)
         );
         matcher.Set(OpCodes.Call, AccessTools.Method(typeof(ServerFailPatches), nameof(RunPlayerUpdateFromSender), [typeof(byte[]), typeof(ServerClient), typeof(byte)]));
-        
+
         return matcher.InstructionEnumeration();
     }
-    
+
     private static void RunPlayerUpdateFromSender(byte[] msgData, ServerClient world, byte sender) {
-        if (msgData[0] != sender) { // Player index
+        if (msgData[0] != sender) {
+            // Player index
             Plugin.Logger.LogError($"Received PlayerUpdateCommand from sender {sender}, but expected {msgData[0]}. Ignoring.");
             return;
         }
         PlayerUpdateCommand.Run(msgData, world);
     }
-    
+
     // Landfall never closes their connection via the player leave command.
     // Without this, there's a shitload of spam
     [HarmonyPostfix]
     [HarmonyPatch(typeof(PlayerLeaveCommand), nameof(PlayerLeaveCommand.Run))]
     private static void DisconnectLeavingPlayer(ServerClient world, TABGPlayerServer player) { world.Server?.DisconnectPlayer(player.PlayerIndex); }
-    
+
     // After the last ring Landfall calls StartMoving every frame for no reason, this stops that
     // This also makes a shitload of spam
     [HarmonyPrefix]
@@ -91,7 +93,7 @@ internal static class ServerFailPatches {
     private static bool SkipNoOpStartMoving(TheRing __instance) {
         return !(__instance.hasStarted && !__instance.isMoving && __instance.currentWhiteRingPosition == __instance.endPosition);
     }
-    
+
     // Landfall only clears IsSkyDiving when the client sends PlayerLand
     // Without this respawning mid-skydive bugs out the client
     [HarmonyPrefix]

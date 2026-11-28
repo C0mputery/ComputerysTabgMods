@@ -11,7 +11,7 @@ public static class Patches {
     public static void RestartAppIfNecessaryPrefix(ref AppId_t unOwnAppID) {
         unOwnAppID = new AppId_t(823130);
     }
-    
+
     [HarmonyPrefix]
     [HarmonyPatch(typeof(SteamManager), nameof(SteamManager.Awake))]
     public static void AwakePrefix() {

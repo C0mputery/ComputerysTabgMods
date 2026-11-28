@@ -17,7 +17,7 @@ internal static class DeathDropUnstackFix {
                 if (item.ItemCount <= 1) { continue; }
                 Pickup pickup = room.GetItem(item.ItemIdentifier);
                 if (pickup == null || InventoryUtility.IsStackable(pickup)) { continue; }
-                
+
                 int extraCopies = item.ItemCount - 1;
                 item.Remove(extraCopies);
                 for (int copy = 0; copy < extraCopies; copy++) { loot.Insert(i + 1, new TABGPlayerLootItem(item.ItemIdentifier, 1, item.ItemIndex)); }

@@ -42,7 +42,7 @@ public static class OptionsPatches {
             __instance.valueNames = [.. __instance.valueNames, "ULTRA"];
         }
     }
-    
+
     [HarmonyPrefix]
     [HarmonyPatch(typeof(OptionsHolder), nameof(OptionsHolder.ApplyGameClientOptions))]
     public static void ApplyGameClientOptionsPrefix() {

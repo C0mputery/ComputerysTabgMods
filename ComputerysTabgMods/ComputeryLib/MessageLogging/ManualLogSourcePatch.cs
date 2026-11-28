@@ -17,7 +17,7 @@ internal static class ManualLogSourcePatch {
         sourceName = "Yo dipshit don't name your logger `Console` pls and tank you";
         return false;
     }
-    
+
     [HarmonyPrefix]
     [HarmonyPatch(nameof(ManualLogSource.Log))]
     private static bool LogPrefix(ManualLogSource __instance, LogLevel level, object data) {
