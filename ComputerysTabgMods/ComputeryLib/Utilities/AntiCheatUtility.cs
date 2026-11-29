@@ -96,6 +96,10 @@ public static class AntiCheatUtility {
         PickupDeadlines.Remove(weapon.Index);
     }
 
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(ServerClient), nameof(ServerClient.OnDestroy))]
+    private static void OnDestroyPostfix() { PickupDeadlines.Clear(); }
+
     [HarmonyPrefix]
     [HarmonyPatch(typeof(PlayerRequestBlessingCommand), nameof(PlayerRequestBlessingCommand.Run))]
     private static bool RequestBlessingPrefix(byte[] msgData, ServerClient world, byte sender) {

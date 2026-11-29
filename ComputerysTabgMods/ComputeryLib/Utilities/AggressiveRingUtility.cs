@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using ComputeryLib.Helpers;
 using HarmonyLib;
 using Landfall.Network;
@@ -33,21 +32,6 @@ public static class AggressiveRingUtility {
     [HarmonyPatch(typeof(TheRing), nameof(TheRing.Update))]
     private static void UpdatePostfix() {
         if (!_ringHasClosedEver) { return; }
-        ServerClient world = WorldHelper.GetWorld();
-
-        List<TABGPlayerServer> players = world.GameRoomReference.Players;
-        for (int i = players.Count - 1; i >= 0; i--) {
-            TABGPlayerServer player = players[i];
-            if (player.IsDead || !player.HasDropped) { continue; }
-
-            Vector3 position = player.PlayerPosition;
-            float offsetX = position.x - _closedRingCenter.x;
-            float offsetZ = position.z - _closedRingCenter.z;
-            float distanceFromCenterSquared = offsetX * offsetX + offsetZ * offsetZ;
-            if (distanceFromCenterSquared <= _closedRingRadiusSquared) { continue; }
-
-            Plugin.Logger.LogInfo($"Player {player.PlayerName} ({player.PlayerIndex}) is outside of the closed ring, killing.");
-            ServerKillCommand.Run(world, player);
-        }
+        RingHelper.KillPlayersOutside(_closedRingCenter, _closedRingRadiusSquared);
     }
 }

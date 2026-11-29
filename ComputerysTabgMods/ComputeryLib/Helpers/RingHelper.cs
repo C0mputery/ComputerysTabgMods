@@ -1,12 +1,17 @@
 using System;
+using System.Collections.Generic;
 using HarmonyLib;
 using Landfall.Network;
 using UnityEngine;
 
 namespace ComputeryLib.Helpers;
 
+public enum RingMode { Vanilla, Fixed }
+
 public static class RingHelper {
-    public static bool PatchApplied { get; private set; }
+    private static readonly Harmony FixedRingHarmony = new Harmony($"{PluginInfo.PLUGIN_GUID}.FixedRing");
+
+    public static RingMode CurrentRingMode { get; private set; }
     private static Vector2 _ringCenter;
     private static float _ringDiameter;
 
@@ -22,10 +27,27 @@ public static class RingHelper {
         _ringCenter = center;
         _ringDiameter = diameter;
 
-        if (!PatchApplied) {
-            Plugin.Harmony.PatchAll(typeof(RingHelper));
-            PatchApplied = true;
+        if (CurrentRingMode == RingMode.Vanilla) {
+            FixedRingHarmony.PatchAll(typeof(RingHelper));
+            CurrentRingMode = RingMode.Fixed;
         }
+    }
+
+    private static void ResetRing() {
+        switch (CurrentRingMode) {
+            case RingMode.Fixed: {
+                FixedRingHarmony.UnpatchSelf();
+                break;
+            }
+        }
+        CurrentRingMode = RingMode.Vanilla;
+    }
+
+    [HarmonyPatch]
+    private static class MatchResetPatch {
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(ServerClient), nameof(ServerClient.OnDestroy))]
+        private static void OnDestroyPostfix() { ResetRing(); }
     }
 
     [HarmonyPostfix]
@@ -66,5 +88,24 @@ public static class RingHelper {
         world.SendMessageToClients(EventCode.RingUpdate, PacketHelper.BuildRingCircle(ring), playerIndex, true); // circle and ring id
         world.SendMessageToClients(EventCode.RingUpdate, [2], playerIndex, true); // start moving toward it.
         world.SendMessageToClients(EventCode.RingUpdate, PacketHelper.BuildRingTime(ring), playerIndex, true); // travel time, past the end so it closes now
+    }
+
+    internal static void KillPlayersOutside(Vector3 center, float radiusSquared) {
+        ServerClient world = WorldHelper.GetWorld();
+
+        List<TABGPlayerServer> players = world.GameRoomReference.Players;
+        for (int i = players.Count - 1; i >= 0; i--) {
+            TABGPlayerServer player = players[i];
+            if (player.IsDead || !player.HasDropped) { continue; }
+
+            Vector3 position = player.PlayerPosition;
+            float offsetX = position.x - center.x;
+            float offsetZ = position.z - center.z;
+            float distanceFromCenterSquared = offsetX * offsetX + offsetZ * offsetZ;
+            if (distanceFromCenterSquared <= radiusSquared) { continue; }
+
+            Plugin.Logger.LogInfo($"Player {player.PlayerName} ({player.PlayerIndex}) is outside of the ring, killing.");
+            ServerKillCommand.Run(world, player);
+        }
     }
 }

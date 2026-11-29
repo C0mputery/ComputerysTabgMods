@@ -9,6 +9,11 @@ using UnityEngine;
 namespace ComputeryLib.Helpers;
 
 public static class ChunkHelper {
+    private static readonly Harmony ChunkHarmony = new Harmony($"{PluginInfo.PLUGIN_GUID}.Chunks");
+    private static readonly float DefaultChunkSize = ServerChunks.CHUNK_SIZE;
+    private static readonly float DefaultReceiveAllDistance = EntityUpdatesCommand.RECEIVE_ALL_DISTANCE;
+    private static readonly float DefaultReceiveHalfDistance = EntityUpdatesCommand.RECEIVE_HALF_DISTANCE;
+
     public static bool PatchApplied { get; private set; }
 
     /// <summary>
@@ -48,9 +53,30 @@ public static class ChunkHelper {
         _originZ = Mathf.Repeat(corner.y, size);
 
         if (!PatchApplied) {
-            Plugin.Harmony.PatchAll(typeof(ChunkHelper));
+            ChunkHarmony.PatchAll(typeof(ChunkHelper));
             PatchApplied = true;
         }
+    }
+
+    private static void ResetSettings() {
+        if (!PatchApplied) { return; }
+
+        ServerChunks.CHUNK_SIZE = DefaultChunkSize;
+        EntityUpdatesCommand.RECEIVE_ALL_DISTANCE = DefaultReceiveAllDistance;
+        EntityUpdatesCommand.RECEIVE_HALF_DISTANCE = DefaultReceiveHalfDistance;
+        ChunkCenter = new Vector2(DefaultChunkSize / 2f, DefaultChunkSize / 2f);
+        _originX = 0f;
+        _originZ = 0f;
+
+        ChunkHarmony.UnpatchSelf();
+        PatchApplied = false;
+    }
+
+    [HarmonyPatch]
+    private static class MatchResetPatch {
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(ServerClient), nameof(ServerClient.OnDestroy))]
+        private static void OnDestroyPostfix() { ResetSettings(); }
     }
 
     [HarmonyPrefix]
