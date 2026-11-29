@@ -30,6 +30,12 @@ public static class PlayerInteractionHelper {
         }
     }
 
+    public static void TraditionalPrivateMessage(TABGPlayerServer target, string message) {
+        Quaternion rotation = Quaternion.Euler(target.PlayerRotation.x, target.PlayerRotation.y, 0);
+        Vector3 position = target.PlayerPosition + rotation * Vector3.forward * 3f;
+        ThrowChunk(BreakUpFilteredWords(message), position, target);
+    }
+
     /// <summary>
     /// As it turns out, Landfold didn't implement the kill list properly, and after enough kills, for some reason, it
     /// literally just slowly sinks off of the screen.
