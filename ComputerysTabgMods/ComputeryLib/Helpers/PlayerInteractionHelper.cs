@@ -26,14 +26,17 @@ public static class PlayerInteractionHelper {
         for (int i = 0; i < chunks.Length; i++) {
             string chunk = chunks[i];
             Vector3 currentChatThrowPosition = center + rightDirection * ((i - (chunks.Length - 1) / 2f) * 2f);
-            ThrowChunk(chunk, currentChatThrowPosition, sender);
+            ThrowChunk(chunk, currentChatThrowPosition, 90f, 0f, sender); // Straight down
         }
     }
 
     public static void TraditionalPrivateMessage(TABGPlayerServer target, string message) {
-        Quaternion rotation = Quaternion.Euler(target.PlayerRotation.x, target.PlayerRotation.y, 0);
-        Vector3 position = target.PlayerPosition + rotation * Vector3.forward * 3f;
-        ThrowChunk(BreakUpFilteredWords(message), position, target);
+        string[] chunks = SplitMessageIntoChunks(BreakUpFilteredWords(message), 200);
+
+        for (int i = 0; i < chunks.Length; i++) {
+            float yawOffset = (i - (chunks.Length - 1) / 2f) * 30f;
+            ThrowChunk(chunks[i], target.PlayerPosition, target.PlayerRotation.x, target.PlayerRotation.y + yawOffset, target);
+        }
     }
 
     /// <summary>
@@ -137,7 +140,7 @@ public static class PlayerInteractionHelper {
         return chunks.ToArray();
     }
 
-    private static void ThrowChunk(string chunk, Vector3 position, TABGPlayerServer sender) {
-        WorldHelper.GetWorld().SendMessageToClients(EventCode.ThrowChatMessage, PacketHelper.BuildThrowChatMessage(sender.PlayerIndex, position, chunk), sender.PlayerIndex, true);
+    private static void ThrowChunk(string chunk, Vector3 position, float rotationX, float rotationY, TABGPlayerServer sender) {
+        WorldHelper.GetWorld().SendMessageToClients(EventCode.ThrowChatMessage, PacketHelper.BuildThrowChatMessage(sender.PlayerIndex, position, rotationX, rotationY, chunk), sender.PlayerIndex, true);
     }
 }

@@ -99,7 +99,7 @@ public static class PacketHelper {
         return buffer;
     }
 
-    public static byte[] BuildThrowChatMessage(byte playerIndex, Vector3 position, string chunk) {
+    public static byte[] BuildThrowChatMessage(byte playerIndex, Vector3 position, float rotationX, float rotationY, string chunk) {
         using MemoryStream memoryStream = new MemoryStream();
         using BinaryWriter writer = new BinaryWriter(memoryStream);
 
@@ -107,8 +107,8 @@ public static class PacketHelper {
         writer.Write(position.x);
         writer.Write(position.y);
         writer.Write(position.z);
-        writer.Write(90f); // Rotation X
-        writer.Write(0f); // Rotation Y
+        writer.Write(rotationX);
+        writer.Write(rotationY);
 
         byte[] chunkBytes = Encoding.Unicode.GetBytes(chunk);
         int chunkLength = chunkBytes.Length;
