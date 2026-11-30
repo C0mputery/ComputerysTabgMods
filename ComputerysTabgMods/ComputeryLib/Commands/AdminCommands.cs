@@ -98,21 +98,15 @@ public static class AdminCommands {
         PlayerInteractionHelper.PrivateMessageOrServerLog($"Banned {target.PlayerName} {duration}.", sender);
     }
 
-    [ChatCommand("broadcast", "Puts a message in the kill feed. Usage: /broadcast <message> [colour]", 10)]
+    [ChatCommand("broadcast", "Sends a message to everybody. Usage: /broadcast <message>", 10)]
     public static void BroadcastCommand(string[] arguments, TABGPlayerServer? sender) {
-        if (arguments.Length < 1 || arguments.Length > 2) {
-            PlayerInteractionHelper.PrivateMessageOrServerLog("Usage: /broadcast <message> [colour]", sender);
+        if (arguments.Length < 1) {
+            PlayerInteractionHelper.PrivateMessageOrServerLog("Usage: /broadcast <message>", sender);
             return;
         }
 
-        PlayerColour colour = PlayerColour.White;
-        if (arguments.Length > 1 && (!Enum.TryParse(arguments[1], true, out colour) || !Enum.IsDefined(typeof(PlayerColour), colour))) {
-            PlayerInteractionHelper.PrivateMessageOrServerLog($"Unknown colour: {arguments[1]}. Colours: {string.Join(", ", Enum.GetNames(typeof(PlayerColour)))}", sender);
-            return;
-        }
-
-        string message = "<\u7FE9=99><\u5A0F\uFFEC\uFFED\uFFE9=999>" + TextHelper.Reformat(arguments[0]);
-        PlayerInteractionHelper.Broadcast(message, colour, null);
+        string message = TextHelper.Reformat(string.Join(" ", arguments));
+        foreach (TABGPlayerServer player in WorldHelper.GetWorld().GameRoomReference.PlayersAndSpectators()) { PlayerInteractionHelper.TraditionalPrivateMessage(player, message); }
         Plugin.Logger.LogInfo($"{FormatSender(sender)} broadcast: {message}");
     }
 
