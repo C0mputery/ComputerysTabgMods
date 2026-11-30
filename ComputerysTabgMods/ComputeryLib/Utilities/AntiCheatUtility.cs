@@ -125,7 +125,7 @@ public static class AntiCheatUtility {
             int ownedCount = CountOwned(player, blessing);
             if (equippedCount > ownedCount) {
                 Plugin.Logger.LogWarning($"{player.PlayerName} ({player.PlayerIndex}) tried to equip blessing {blessing} {equippedCount} times but only owns {ownedCount}. Duper...");
-                FakePlayerHelper.KillWithFakePlayer(player, "Anti-Cheat", PlayerColour.Red);
+                FakePlayerHelper.KillWithFakePlayer(player, "ANTI-CHEAT", PlayerColour.Red);
                 return false;
             }
         }

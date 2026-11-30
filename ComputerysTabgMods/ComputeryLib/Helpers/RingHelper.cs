@@ -109,7 +109,7 @@ public static partial class RingHelper {
             if (distanceFromCenterSquared <= radiusSquared) { continue; }
 
             Plugin.Logger.LogInfo($"Player {player.PlayerName} ({player.PlayerIndex}) is outside of the ring, killing.");
-            ServerKillCommand.Run(world, player);
+            FakePlayerHelper.KillWithFakePlayer(player, "THE RING", PlayerColour.Red);
         }
     }
 }

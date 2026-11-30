@@ -38,8 +38,8 @@ public static partial class RingHelper {
     public static Vector2 TargetCenter { get; private set; }
     public static float TargetDiameter { get; private set; }
 
-    public static float DiameterChangeSpeed = 4.0f;
-    public static float CenterMoveSpeed = 4.0f;
+    public static float DiameterChangeSpeed = 2.0f;
+    public static float CenterMoveSpeed = 2.0f;
 
     public static void SetDynamicRing(Vector2 center, float diameter, bool snap = false) {
         if (diameter <= 0f) { throw new ArgumentOutOfRangeException(nameof(diameter), diameter, "Ring diameter must be greater than 0."); }
