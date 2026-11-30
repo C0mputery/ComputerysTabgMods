@@ -10,6 +10,8 @@ public static class WorldHelper {
 
     public static ServerClient GetWorld() { return _world == null ? throw new InvalidOperationException("World doesn't exist??") : _world; }
 
+    public static ServerClient? GetWorldOrNull() { return _world; }
+
     [HarmonyPrefix]
     [HarmonyPatch(nameof(ServerClient.Awake))]
     private static void AwakePrefix(ServerClient __instance) { _world = __instance; }

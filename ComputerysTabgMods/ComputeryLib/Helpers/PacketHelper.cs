@@ -119,20 +119,6 @@ public static class PacketHelper {
         return memoryStream.ToArray();
     }
 
-    public static byte[] BuildItemDrop(int weaponIndex, int itemID, int quantity, Vector3 position) {
-        byte[] buffer = new byte[LootEntrySize];
-        using (MemoryStream memoryStream = new MemoryStream(buffer)) {
-            using BinaryWriter writer = new BinaryWriter(memoryStream);
-            writer.Write(weaponIndex);
-            writer.Write(itemID);
-            writer.Write(quantity);
-            writer.Write(position.x);
-            writer.Write(position.y);
-            writer.Write(position.z);
-        }
-        return buffer;
-    }
-
     public static byte[] BuildLootOnlyChunkEntry(byte playerIndex, List<NetworkGun> loot) {
         byte[] buffer = new byte[LootOnlyChunkEntryHeaderSize + loot.Count * LootEntrySize];
         using MemoryStream memoryStream = new MemoryStream(buffer);
@@ -152,41 +138,29 @@ public static class PacketHelper {
         return buffer;
     }
 
-    public static byte[] BuildRingCircle(TheRing ring) {
+    public static byte[] BuildRingCircle(TheRing ring) { return BuildRingCircle((byte)ring.currentRingID, ring.currentWhiteRingPosition, ring.currentWhiteSize); }
+
+    public static byte[] BuildRingCircle(byte ringID, Vector3 position, float size) {
         byte[] buffer = new byte[sizeof(byte) + sizeof(byte) + 3 * sizeof(float) + sizeof(float)];
         using MemoryStream memoryStream = new MemoryStream(buffer);
         using BinaryWriter writer = new BinaryWriter(memoryStream);
         writer.Write((byte)1); // Circle update
-        writer.Write((byte)ring.currentRingID);
-        writer.Write(ring.currentWhiteRingPosition.x);
-        writer.Write(ring.currentWhiteRingPosition.y);
-        writer.Write(ring.currentWhiteRingPosition.z);
-        writer.Write(ring.currentWhiteSize);
+        writer.Write(ringID);
+        writer.Write(position.x);
+        writer.Write(position.y);
+        writer.Write(position.z);
+        writer.Write(size);
         return buffer;
     }
 
-    public static byte[] BuildRingTime(TheRing ring) {
+    public static byte[] BuildRingTime(TheRing ring) { return BuildRingTime(Mathf.Max(ring.GetTimeTravelled(), ring.timeToTravel)); }
+
+    public static byte[] BuildRingTime(float timeTravelled) {
         byte[] buffer = new byte[sizeof(byte) + sizeof(float)];
         using MemoryStream memoryStream = new MemoryStream(buffer);
         using BinaryWriter writer = new BinaryWriter(memoryStream);
         writer.Write((byte)0); // Time update
-        writer.Write(Mathf.Max(ring.GetTimeTravelled(), ring.timeToTravel));
-        return buffer;
-    }
-
-    public static byte[] BuildItemDropRequest(byte playerIndex, int itemID, int quantity, Vector3 position) {
-        const int packetSize = sizeof(byte) + 2 * sizeof(int) + 3 * sizeof(float);
-
-        byte[] buffer = new byte[packetSize];
-        using (MemoryStream memoryStream = new MemoryStream(buffer)) {
-            using BinaryWriter writer = new BinaryWriter(memoryStream);
-            writer.Write(playerIndex);
-            writer.Write(itemID);
-            writer.Write(quantity);
-            writer.Write(position.x);
-            writer.Write(position.y);
-            writer.Write(position.z);
-        }
+        writer.Write(timeTravelled);
         return buffer;
     }
 }

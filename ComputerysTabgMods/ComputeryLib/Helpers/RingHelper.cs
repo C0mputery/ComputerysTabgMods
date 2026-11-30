@@ -6,14 +6,15 @@ using UnityEngine;
 
 namespace ComputeryLib.Helpers;
 
-public enum RingMode { Vanilla, Fixed }
+public enum RingMode { Vanilla, Fixed, Dynamic }
 
-public static class RingHelper {
+public static partial class RingHelper {
     private static readonly Harmony FixedRingHarmony = new Harmony($"{PluginInfo.PLUGIN_GUID}.FixedRing");
+    private static readonly Harmony DynamicRingHarmony = new Harmony($"{PluginInfo.PLUGIN_GUID}.DynamicRing");
 
     public static RingMode CurrentRingMode { get; private set; }
-    private static Vector2 _ringCenter;
-    private static float _ringDiameter;
+    private static Vector2 _fixedRingCenter;
+    private static float _fixedRingDiameter;
 
     /// <summary>
     /// Makes a fixed ring pinned at a given location.
@@ -22,10 +23,11 @@ public static class RingHelper {
     /// <param name="diameter"> Diameter in Unity meters(?). </param>
     public static void SetFixedRing(Vector2 center, float diameter) {
         ServerStartHelper.ThrowIfServerRunning("Ring settings cannot be set while the server is running.");
+        if (CurrentRingMode == RingMode.Dynamic) { throw new InvalidOperationException("A fixed ring cannot be set once a dynamic ring has been used."); }
         if (diameter <= 0f) { throw new ArgumentOutOfRangeException(nameof(diameter), diameter, "Ring diameter must be greater than 0."); }
 
-        _ringCenter = center;
-        _ringDiameter = diameter;
+        _fixedRingCenter = center;
+        _fixedRingDiameter = diameter;
 
         if (CurrentRingMode == RingMode.Vanilla) {
             FixedRingHarmony.PatchAll(typeof(RingHelper));
@@ -37,6 +39,10 @@ public static class RingHelper {
         switch (CurrentRingMode) {
             case RingMode.Fixed: {
                 FixedRingHarmony.UnpatchSelf();
+                break;
+            }
+            case RingMode.Dynamic: {
+                DynamicRingHarmony.UnpatchSelf();
                 break;
             }
         }
@@ -55,7 +61,7 @@ public static class RingHelper {
     private static void SpawnTheRingPostfix(ServerClient __instance) {
         TheRing ring = __instance.SpawnedRing;
         // Y has to be 1 to avoid possible bug over conflicts with the default starting position
-        ring.SyncRing(1, new Vector3(_ringCenter.x, 1f, _ringCenter.y), _ringDiameter);
+        ring.SyncRing(1, new Vector3(_fixedRingCenter.x, 1f, _fixedRingCenter.y), _fixedRingDiameter);
     }
 
     [HarmonyPrefix]
@@ -66,8 +72,6 @@ public static class RingHelper {
     [HarmonyPatch(typeof(ServerClient), nameof(ServerClient.StartRing))]
     private static void StartRingPostfix(ServerClient __instance) {
         TheRing ring = __instance.SpawnedRing;
-        if (!ring.isMoving) { return; }
-
         ring.timeTravelled = ring.timeToTravel;
         RingUpdateCommand.Run([0], __instance);
     }
@@ -83,7 +87,7 @@ public static class RingHelper {
     private static void SendRingToPlayer(byte playerIndex) {
         ServerClient world = WorldHelper.GetWorld();
         TheRing ring = world.SpawnedRing;
-        if (!ring.hasStarted || world.GameRoomReference.FindPlayer(playerIndex) == null) { return; }
+        if (!ring.hasStarted) { return; }
 
         world.SendMessageToClients(EventCode.RingUpdate, PacketHelper.BuildRingCircle(ring), playerIndex, true); // circle and ring id
         world.SendMessageToClients(EventCode.RingUpdate, [2], playerIndex, true); // start moving toward it.
