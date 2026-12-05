@@ -133,6 +133,25 @@ public static class AntiCheatUtility {
         return true;
     }
 
+    [HarmonyPrefix]
+    [HarmonyPatch(typeof(ServerClient), nameof(ServerClient.HandleNetorkEvent))]
+    private static bool WeaponChangePrefix(ServerClient __instance, ServerPackage networkEvent) {
+        const int oneHandedItemOffset = 10;
+
+        if (networkEvent.Code != EventCode.WeaponChange) { return true; }
+
+        TABGPlayerServer? player = __instance.GameRoomReference.FindPlayer(networkEvent.SenderPlayerID);
+        if (player == null) { return true; }
+
+        short itemIdentifier = BitConverter.ToInt16(networkEvent.Buffer, oneHandedItemOffset);
+        if (itemIdentifier == -1 || !LootDatabase.Instance.HasDataEntry(itemIdentifier)) { return true; }
+        if (LootDatabase.Instance.GetDataEntry(itemIdentifier).pickup.OneHanded) { return true; }
+
+        Plugin.Logger.LogWarning($"{player.PlayerName} ({player.PlayerIndex}) tried to put two-handed weapon {itemIdentifier} in the one-handed slot. Cheater...");
+        FakePlayerHelper.KillWithFakePlayer(player, "ANTI-CHEAT", PlayerColour.Red);
+        return false;
+    }
+
     private static int CountOwned(TABGPlayerServer player, int itemIdentifier) {
         int count = 0;
         foreach (TABGPlayerLootItem loot in player.Loot) {
