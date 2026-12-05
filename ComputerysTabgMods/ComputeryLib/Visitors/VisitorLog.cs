@@ -12,66 +12,69 @@ using PlayFab.ClientModels;
 namespace ComputeryLib.Visitors;
 
 public static class VisitorLog {
-    private static readonly string VisitorLogPath = Path.Combine(PersistentDataHelper.PersistentDataPath, "VisitorLog.json");
-    private static Dictionary<string, VisitorInfo> _visitors = LoadVisitorLogFromFile();
+    internal static readonly string VisitorDirectory = Path.Combine(PersistentDataHelper.PersistentDataPath, "Visitors");
 
-    private static Dictionary<string, VisitorInfo> LoadVisitorLogFromFile() {
-        if (!File.Exists(VisitorLogPath)) { return []; }
-        string json = File.ReadAllText(VisitorLogPath);
-        try { return JsonConvert.DeserializeObject<Dictionary<string, VisitorInfo>>(json) ?? []; }
-        catch (JsonException) { return []; }
+    static VisitorLog() {
+        if (!Directory.Exists(VisitorDirectory)) { Directory.CreateDirectory(VisitorDirectory); }
     }
 
-    private static void SaveVisitorLog() { File.WriteAllText(VisitorLogPath, JsonConvert.SerializeObject(_visitors, Formatting.Indented)); }
+    internal static string GetVisitorPath(string epicUserName) { return Path.Combine(VisitorDirectory, $"{epicUserName}.json"); }
 
-    private static void SyncFromFile() { _visitors = LoadVisitorLogFromFile(); }
+    private static VisitorInfo? LoadVisitor(string visitorPath) {
+        if (!File.Exists(visitorPath)) { return null; }
+        string json = File.ReadAllText(visitorPath);
+        try { return JsonConvert.DeserializeObject<VisitorInfo>(json); }
+        catch (JsonException) { return null; }
+    }
+
+    internal static void SaveVisitor(string epicUserName, VisitorInfo visitorInfo) { File.WriteAllText(GetVisitorPath(epicUserName), JsonConvert.SerializeObject(visitorInfo, Formatting.Indented)); }
 
     private static VisitorInfo GetOrCreateVisitor(string epicUserName) {
-        if (_visitors.TryGetValue(epicUserName, out VisitorInfo visitorInfo)) { return visitorInfo; }
+        if (TryGetVisitor(epicUserName, out VisitorInfo? visitorInfo)) { return visitorInfo; }
         DateTime now = DateTime.UtcNow;
         return new VisitorInfo { FirstSeen = now, LastSeen = now };
     }
 
-    public static bool TryGetVisitor(string epicUserName, [NotNullWhen(true)] out VisitorInfo? visitorInfo) { return LoadVisitorLogFromFile().TryGetValue(epicUserName, out visitorInfo); }
-
-    public static IReadOnlyDictionary<string, VisitorInfo> GetAllVisitors() { return LoadVisitorLogFromFile(); }
-
-    public static uint GetPermissionLevel(string epicUserName) {
-        SyncFromFile();
-        return _visitors.TryGetValue(epicUserName, out VisitorInfo visitorInfo) ? visitorInfo.PermissionLevel : 0;
+    public static bool TryGetVisitor(string epicUserName, [NotNullWhen(true)] out VisitorInfo? visitorInfo) {
+        visitorInfo = LoadVisitor(GetVisitorPath(epicUserName));
+        return visitorInfo != null;
     }
 
+    public static IReadOnlyDictionary<string, VisitorInfo> GetAllVisitors() {
+        Dictionary<string, VisitorInfo> visitors = [];
+        foreach (string visitorPath in Directory.GetFiles(VisitorDirectory, "*.json")) {
+            VisitorInfo? visitorInfo = LoadVisitor(visitorPath);
+            if (visitorInfo != null) { visitors[Path.GetFileNameWithoutExtension(visitorPath)] = visitorInfo; }
+        }
+        return visitors;
+    }
+
+    public static uint GetPermissionLevel(string epicUserName) { return TryGetVisitor(epicUserName, out VisitorInfo? visitorInfo) ? visitorInfo.PermissionLevel : 0; }
+
     public static void SetPermissionLevel(string epicUserName, uint level) {
-        SyncFromFile();
         VisitorInfo visitorInfo = GetOrCreateVisitor(epicUserName);
         visitorInfo.PermissionLevel = level;
-        _visitors[epicUserName] = visitorInfo;
-        SaveVisitorLog();
+        SaveVisitor(epicUserName, visitorInfo);
     }
 
     public static void RecordKick(string epicUserName, string? reason, string issuedBy) {
-        SyncFromFile();
         VisitorInfo visitorInfo = GetOrCreateVisitor(epicUserName);
         visitorInfo.ModerationHistory.Add(new ModerationAction { Type = ModerationActionType.Kick, Reason = reason, IssuedBy = issuedBy, IssuedAt = DateTime.UtcNow });
-        _visitors[epicUserName] = visitorInfo;
-        SaveVisitorLog();
+        SaveVisitor(epicUserName, visitorInfo);
     }
 
     public static void SetBan(string epicUserName, string? reason, DateTime? expiresUtc, string issuedBy) {
-        SyncFromFile();
         VisitorInfo visitorInfo = GetOrCreateVisitor(epicUserName);
         DateTime now = DateTime.UtcNow;
         foreach (ModerationAction previous in visitorInfo.ModerationHistory) {
             if (previous.Type == ModerationActionType.Ban && previous.EndedAt == null) { previous.EndedAt = now; }
         }
         visitorInfo.ModerationHistory.Add(new ModerationAction { Type = ModerationActionType.Ban, Reason = reason, IssuedBy = issuedBy, IssuedAt = now, Expires = expiresUtc });
-        _visitors[epicUserName] = visitorInfo;
-        SaveVisitorLog();
+        SaveVisitor(epicUserName, visitorInfo);
     }
 
     public static bool RemoveBan(string epicUserName) {
-        SyncFromFile();
-        if (!_visitors.TryGetValue(epicUserName, out VisitorInfo visitorInfo)) { return false; }
+        if (!TryGetVisitor(epicUserName, out VisitorInfo? visitorInfo)) { return false; }
 
         DateTime now = DateTime.UtcNow;
         bool removed = false;
@@ -80,22 +83,21 @@ public static class VisitorLog {
             action.EndedAt = action.Expires.HasValue && action.Expires.Value <= now ? action.Expires : now;
             removed = true;
         }
-        if (removed) { SaveVisitorLog(); }
+        if (removed) { SaveVisitor(epicUserName, visitorInfo); }
         return removed;
     }
 
     public static bool TryGetActiveBan(string epicUserName, out string? reason, out DateTime? expiresUtc) {
         reason = null;
         expiresUtc = null;
-        SyncFromFile();
-        if (!_visitors.TryGetValue(epicUserName, out VisitorInfo visitorInfo)) { return false; }
+        if (!TryGetVisitor(epicUserName, out VisitorInfo? visitorInfo)) { return false; }
 
         ModerationAction? active = visitorInfo.ModerationHistory.LastOrDefault(action => action.Type == ModerationActionType.Ban && action.EndedAt == null);
         if (active == null) { return false; }
 
         if (active.Expires.HasValue && active.Expires.Value <= DateTime.UtcNow) {
             active.EndedAt = active.Expires;
-            SaveVisitorLog();
+            SaveVisitor(epicUserName, visitorInfo);
             return false;
         }
 
@@ -157,8 +159,7 @@ public static class VisitorLog {
     }
 
     private static void LogVisitor(TABGPlayerServer player, string steamID, DateTime currentTime) {
-        SyncFromFile();
-        if (!_visitors.TryGetValue(player.EpicUserName, out VisitorInfo visitorInfo)) {
+        if (!TryGetVisitor(player.EpicUserName, out VisitorInfo? visitorInfo)) {
             visitorInfo = new VisitorInfo {
                 FirstSeen = currentTime,
                 LastSeen = currentTime
@@ -174,7 +175,6 @@ public static class VisitorLog {
         }
         visitorInfo.LastSeen = currentTime;
 
-        _visitors[player.EpicUserName] = visitorInfo;
-        SaveVisitorLog();
+        SaveVisitor(player.EpicUserName, visitorInfo);
     }
 }

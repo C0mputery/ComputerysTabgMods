@@ -6,6 +6,7 @@ using ComputeryLib.Commands;
 using ComputeryLib.Helpers;
 using ComputeryLib.MessageLogging;
 using ComputeryLib.Utilities;
+using ComputeryLib.Visitors;
 using HarmonyLib;
 using UnityEngine;
 
@@ -31,6 +32,7 @@ public class Plugin : BaseUnityPlugin {
         ApplyPatches();
 
         MessageLogger.InitializeLogger();
+        VisitorLogMigration.MigrateLegacyVisitorLog();
 
         Logger.LogInfo("Applied patches.");
     }
