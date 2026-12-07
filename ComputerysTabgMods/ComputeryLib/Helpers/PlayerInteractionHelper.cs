@@ -35,7 +35,7 @@ public static class PlayerInteractionHelper {
 
         for (int i = 0; i < chunks.Length; i++) {
             float yawOffset = (i - (chunks.Length - 1) / 2f) * 30f;
-            ThrowChunk(chunks[i], target.PlayerPosition, target.PlayerRotation.x, target.PlayerRotation.y + yawOffset, target);
+            ThrowChunk(chunks[i], target.PlayerPosition, 30f, target.PlayerRotation.y + yawOffset, target);
         }
     }
 
