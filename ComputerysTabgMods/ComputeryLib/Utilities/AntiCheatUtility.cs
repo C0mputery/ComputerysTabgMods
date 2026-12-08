@@ -68,7 +68,7 @@ public static class AntiCheatUtility {
         return matcher.InstructionEnumeration();
     }
 
-    public static readonly Dictionary<int, float> PickupWindows = Plugin.Config.Bind("Anticheat", "ThrownPickupWindows", new Dictionary<int, float> { { 205, 3f } }, "ItemID: Time after throw in seconds to disable pickup").Value;
+    public static readonly Dictionary<int, float> PickupWindows = Plugin.Config.Bind("Anticheat", "ThrownPickupWindows", new Dictionary<int, float> { { ItemDatabaseEntries.OrbitalStrikeNade, 3f } }, "ItemID: Time after throw in seconds to disable pickup").Value;
     private static readonly Dictionary<int, float> PickupDeadlines = [];
 
     private static void TrackThrownItem(int weaponIndex, int itemIdentifier) {
