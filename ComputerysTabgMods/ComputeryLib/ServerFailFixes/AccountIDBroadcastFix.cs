@@ -62,7 +62,7 @@ public static class AccountIDBroadcastFix {
             pending.RemoveAll(
                 entry => {
                     TABGPlayerServer? subject = room.FindPlayerOrSpectator(entry.PlayerIndex);
-                    return subject == null || subject.PlayFabID != entry.PlayFabID;
+                    return subject == null || subject.EpicUserName != entry.EpicUserName;
                 }
             );
             if (pending.Count > 0) {
