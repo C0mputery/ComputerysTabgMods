@@ -48,6 +48,17 @@ public static class SearchHelper {
         return false;
     }
 
+    public static bool TryGetPlayerPing(TABGPlayerServer player, out uint ping) {
+        if (ServerClient.m_Server is EnetServer server) {
+            if (server.m_IndexToENetPeerDic.TryGetValue(player.PlayerIndex, out Peer enetPeer) && enetPeer.IsSet) {
+                ping = enetPeer.RoundTripTime;
+                return true;
+            }
+        }
+        ping = 0;
+        return false;
+    }
+
     public static int GetClosestMatch(string userInput, string[] names) {
         if (names.Length == 0) { return -1; }
 

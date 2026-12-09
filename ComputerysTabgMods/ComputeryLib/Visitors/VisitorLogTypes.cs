@@ -56,6 +56,9 @@ public class AntiCheatIncident {
 public class SessionEntry {
     public DateTime Joined { get; set; }
     public DateTime Left { get; set; }
+    public uint? PingMin { get; set; }
+    public uint? PingAvg { get; set; }
+    public uint? PingMax { get; set; }
 }
 
 public class MessageEntry {
