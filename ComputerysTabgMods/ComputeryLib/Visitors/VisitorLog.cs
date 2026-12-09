@@ -12,13 +12,9 @@ using PlayFab.ClientModels;
 namespace ComputeryLib.Visitors;
 
 public static class VisitorLog {
-    internal static readonly string VisitorDirectory = Path.Combine(PersistentDataHelper.PersistentDataPath, "Visitors");
+    internal const string VisitorFileName = "Visitor.json";
 
-    static VisitorLog() {
-        if (!Directory.Exists(VisitorDirectory)) { Directory.CreateDirectory(VisitorDirectory); }
-    }
-
-    internal static string GetVisitorPath(string epicUserName) { return Path.Combine(VisitorDirectory, $"{epicUserName}.json"); }
+    internal static string GetVisitorPath(string epicUserName) { return PersistentDataHelper.GetPlayerFilePath(epicUserName, VisitorFileName); }
 
     private static VisitorInfo? LoadVisitor(string visitorPath) {
         if (!File.Exists(visitorPath)) { return null; }
@@ -27,7 +23,7 @@ public static class VisitorLog {
         catch (JsonException) { return null; }
     }
 
-    internal static void SaveVisitor(string epicUserName, VisitorInfo visitorInfo) { File.WriteAllText(GetVisitorPath(epicUserName), JsonConvert.SerializeObject(visitorInfo, Formatting.Indented)); }
+    internal static void SaveVisitor(string epicUserName, VisitorInfo visitorInfo) { File.WriteAllText(PersistentDataHelper.CreatePlayerFilePath(epicUserName, VisitorFileName), JsonConvert.SerializeObject(visitorInfo, Formatting.Indented)); }
 
     private static VisitorInfo GetOrCreateVisitor(string epicUserName) {
         if (TryGetVisitor(epicUserName, out VisitorInfo? visitorInfo)) { return visitorInfo; }
@@ -42,9 +38,9 @@ public static class VisitorLog {
 
     public static IReadOnlyDictionary<string, VisitorInfo> GetAllVisitors() {
         Dictionary<string, VisitorInfo> visitors = [];
-        foreach (string visitorPath in Directory.GetFiles(VisitorDirectory, "*.json")) {
-            VisitorInfo? visitorInfo = LoadVisitor(visitorPath);
-            if (visitorInfo != null) { visitors[Path.GetFileNameWithoutExtension(visitorPath)] = visitorInfo; }
+        foreach (string playerDirectory in Directory.GetDirectories(PersistentDataHelper.PersistentDataPath)) {
+            VisitorInfo? visitorInfo = LoadVisitor(Path.Combine(playerDirectory, VisitorFileName));
+            if (visitorInfo != null) { visitors[Path.GetFileName(playerDirectory)] = visitorInfo; }
         }
         return visitors;
     }
@@ -104,6 +100,31 @@ public static class VisitorLog {
         reason = active.Reason;
         expiresUtc = active.Expires;
         return true;
+    }
+
+    public static void RecordAntiCheatIncident(string epicUserName, AntiCheatIncidentType type, string reason) {
+        VisitorInfo visitorInfo = GetOrCreateVisitor(epicUserName);
+        visitorInfo.AntiCheatHistory.Add(new AntiCheatIncident { Type = type, Reason = reason, At = DateTime.UtcNow });
+        SaveVisitor(epicUserName, visitorInfo);
+    }
+
+    internal static void AddSession(string epicUserName, TimeSpan duration) {
+        VisitorInfo visitorInfo = GetOrCreateVisitor(epicUserName);
+        visitorInfo.Sessions++;
+        visitorInfo.PlayTime += duration;
+        SaveVisitor(epicUserName, visitorInfo);
+    }
+
+    internal static void AddKill(string epicUserName) {
+        VisitorInfo visitorInfo = GetOrCreateVisitor(epicUserName);
+        visitorInfo.Kills++;
+        SaveVisitor(epicUserName, visitorInfo);
+    }
+
+    internal static void AddDeath(string epicUserName) {
+        VisitorInfo visitorInfo = GetOrCreateVisitor(epicUserName);
+        visitorInfo.Deaths++;
+        SaveVisitor(epicUserName, visitorInfo);
     }
 
     private static void Authenticate(Action onSuccess, Action onFailure) {

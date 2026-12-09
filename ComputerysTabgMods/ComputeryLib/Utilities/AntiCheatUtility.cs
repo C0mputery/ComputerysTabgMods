@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection.Emit;
 using ComputeryLib.Helpers;
+using ComputeryLib.Visitors;
 using HarmonyLib;
 using Landfall.Network;
 using UnityEngine;
@@ -28,10 +29,12 @@ public static class AntiCheatUtility {
         int ownedCount = player.HasLoot(itemIdentifier);
         if (requestedCount <= 0 || ownedCount <= 0) {
             Plugin.Logger.LogWarning($"Player {player.PlayerName} ({sender}) tried to drop/throw {requestedCount} of item {itemIdentifier} but has {ownedCount}. Duper.");
+            VisitorLog.RecordAntiCheatIncident(player.EpicUserName, AntiCheatIncidentType.DupeAttempt, $"Tried to drop/throw {requestedCount} of item {itemIdentifier} but had {ownedCount}");
             return false;
         }
         if (requestedCount > ownedCount) {
             Plugin.Logger.LogWarning($"Player {player.PlayerName} ({sender}) tried to drop/throw {requestedCount} of item {itemIdentifier} but has {ownedCount}. Duper.");
+            VisitorLog.RecordAntiCheatIncident(player.EpicUserName, AntiCheatIncidentType.DupeAttempt, $"Tried to drop/throw {requestedCount} of item {itemIdentifier} but had {ownedCount}");
             Buffer.BlockCopy(BitConverter.GetBytes(ownedCount), 0, msgData, itemCountOffset, sizeof(int));
         }
 
@@ -78,7 +81,7 @@ public static class AntiCheatUtility {
 
     [HarmonyPrefix]
     [HarmonyPatch(typeof(RequestPickupCommand), nameof(RequestPickupCommand.Run))]
-    private static bool RequestPickupPrefix(byte[] msgData) {
+    private static bool RequestPickupPrefix(byte[] msgData, ServerClient world) {
         const int weaponIndexOffset = 1;
 
         int weaponIndex = BitConverter.ToInt32(msgData, weaponIndexOffset);
@@ -86,6 +89,8 @@ public static class AntiCheatUtility {
         if (Time.realtimeSinceStartup < deadline) { return true; }
 
         Plugin.Logger.LogInfo($"Blocked pickup of thrown item {weaponIndex} after pickup window. Duper...");
+        TABGPlayerServer? player = world.GameRoomReference.FindPlayer(msgData[0]); // Player index
+        if (player != null) { VisitorLog.RecordAntiCheatIncident(player.EpicUserName, AntiCheatIncidentType.DupeAttempt, $"Tried to pick up thrown item {weaponIndex} after the pickup window"); }
         return false;
     }
 
@@ -125,6 +130,7 @@ public static class AntiCheatUtility {
             int ownedCount = CountOwned(player, blessing);
             if (equippedCount > ownedCount) {
                 Plugin.Logger.LogWarning($"{player.PlayerName} ({player.PlayerIndex}) tried to equip blessing {blessing} {equippedCount} times but only owns {ownedCount}. Duper...");
+                VisitorLog.RecordAntiCheatIncident(player.EpicUserName, AntiCheatIncidentType.Death, $"Tried to equip blessing {blessing} {equippedCount} times but only owned {ownedCount}");
                 FakePlayerHelper.KillWithFakePlayer(player, "ANTI-CHEAT", PlayerColour.Red);
                 return false;
             }
@@ -148,6 +154,7 @@ public static class AntiCheatUtility {
         if (LootDatabase.Instance.GetDataEntry(itemIdentifier).pickup.OneHanded) { return true; }
 
         Plugin.Logger.LogWarning($"{player.PlayerName} ({player.PlayerIndex}) tried to put two-handed weapon {itemIdentifier} in the one-handed slot. Cheater...");
+        VisitorLog.RecordAntiCheatIncident(player.EpicUserName, AntiCheatIncidentType.Death, $"Tried to put two-handed weapon {itemIdentifier} in the one-handed slot");
         FakePlayerHelper.KillWithFakePlayer(player, "ANTI-CHEAT", PlayerColour.Red);
         return false;
     }

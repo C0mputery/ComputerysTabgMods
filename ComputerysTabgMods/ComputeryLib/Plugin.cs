@@ -32,7 +32,7 @@ public class Plugin : BaseUnityPlugin {
         ApplyPatches();
 
         MessageLogger.InitializeLogger();
-        VisitorLogMigration.MigrateLegacyVisitorLog();
+        VisitorLogMigration.MigrateToPlayerFolders();
 
         Logger.LogInfo("Applied patches.");
     }

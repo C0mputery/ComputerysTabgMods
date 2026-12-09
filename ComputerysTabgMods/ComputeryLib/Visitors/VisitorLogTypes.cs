@@ -43,6 +43,33 @@ public class ModerationAction {
     public DateTime? EndedAt { get; set; }
 }
 
+public enum AntiCheatIncidentType { Death, DupeAttempt }
+
+public class AntiCheatIncident {
+    [JsonConverter(typeof(StringEnumConverter))]
+    public AntiCheatIncidentType Type { get; set; }
+
+    public string Reason { get; set; } = string.Empty;
+    public DateTime At { get; set; }
+}
+
+public class SessionEntry {
+    public DateTime Joined { get; set; }
+    public DateTime Left { get; set; }
+}
+
+public class MessageEntry {
+    public DateTime At { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public bool Thrown { get; set; }
+}
+
+public class KillEntry {
+    public DateTime At { get; set; }
+    public string? Killer { get; set; }
+    public string Victim { get; set; } = string.Empty;
+}
+
 public class VisitorInfo {
     public List<DatedString> DisplayNames { get; set; } = [];
     public List<DatedString> SteamIDs { get; set; } = [];
@@ -53,4 +80,9 @@ public class VisitorInfo {
     public DateTime LastSeen { get; set; }
     public uint PermissionLevel { get; set; }
     public List<ModerationAction> ModerationHistory { get; set; } = [];
+    public uint Sessions { get; set; }
+    public TimeSpan PlayTime { get; set; }
+    public uint Kills { get; set; }
+    public uint Deaths { get; set; }
+    public List<AntiCheatIncident> AntiCheatHistory { get; set; } = [];
 }

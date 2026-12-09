@@ -20,5 +20,6 @@ internal static class OnVerifiesEpicTokenPatch {
             if (world.GameRoomReference.CurrentGameSettings.UseKicks) { return; }
         }
         VisitorLog.LogVisitor(tabgPlayerServer);
+        PlayerStatsLog.StartSession(tabgPlayerServer);
     }
 }
