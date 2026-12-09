@@ -10,7 +10,7 @@ public static class ItemDatabaseEntries {
     public const int NormalAmmo = 6;
     public const int RocketAmmo = 7;
     public const int ShotgunAmmo = 8;
-    public const int LightAmmo = 9;
+    public const int SmallAmmo = 9;
     public const int Soul = 10;
     public const int TaserAmmo = 11;
     public const int WaterAmmo = 12;
