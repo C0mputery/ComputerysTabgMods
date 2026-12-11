@@ -57,10 +57,10 @@ public static class PlayerStatsLog {
     [HarmonyPrefix]
     [HarmonyPatch(typeof(PlayerDeadDeadBehaviourCommand), nameof(PlayerDeadDeadBehaviourCommand.Run))]
     private static void PlayerDeadPrefix(TABGPlayerServer? victimPlayer, ServerClient world) {
-        if (victimPlayer == null || victimPlayer.IsDead) { return; }
+        if (victimPlayer == null || victimPlayer.IsDead || string.IsNullOrEmpty(victimPlayer.EpicUserName)) { return; }
 
         TABGPlayerServer? killer = world.GameRoomReference.FindPlayer(victimPlayer.LastAttacker);
-        if (killer != null && killer.GroupIndex == victimPlayer.GroupIndex) { killer = null; }
+        if (killer != null && (killer.GroupIndex == victimPlayer.GroupIndex || string.IsNullOrEmpty(killer.EpicUserName))) { killer = null; }
 
         PersistentDataHelper.AppendJsonLine(KillLogPath, new KillEntry { At = DateTime.UtcNow, Killer = killer?.EpicUserName, Victim = victimPlayer.EpicUserName });
         VisitorLog.AddDeath(victimPlayer.EpicUserName);
