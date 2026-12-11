@@ -58,34 +58,7 @@ public static class AdminCommands {
 
     [ChatCommand("ban", "Bans a players Epic Id from the server. Usage: /ban <player_name|player_id> [reason] [duration_in_minutes]", 10)]
     public static void BanCommand(string[] arguments, TABGPlayerServer? sender) {
-        const string usage = "Usage: /ban <player_name|player_id> [reason] [duration_in_minutes]";
-        if (arguments.Length < 1 || arguments.Length > 3) {
-            PlayerInteractionHelper.PrivateMessageOrServerLog(usage, sender);
-            return;
-        }
-
-        string? reason = null;
-        DateTime? expires = null;
-        for (int i = 1; i < arguments.Length; i++) {
-            string argument = arguments[i];
-            if (argument.Length == 0) { continue; }
-
-            if (expires == null && uint.TryParse(argument, out uint minutes)) {
-                if (minutes == 0) {
-                    PlayerInteractionHelper.PrivateMessageOrServerLog("Invalid duration specified. Must be a positive number of minutes.", sender);
-                    return;
-                }
-                expires = DateTime.UtcNow.AddMinutes(minutes);
-            }
-            else if (reason == null) {
-                reason = argument;
-            }
-            else {
-                PlayerInteractionHelper.PrivateMessageOrServerLog(usage, sender);
-                return;
-            }
-        }
-
+        if (!TryParseBanArguments(arguments, "Usage: /ban <player_name|player_id> [reason] [duration_in_minutes]", sender, out string? reason, out DateTime? expires)) { return; }
         if (!TryResolveModerationTarget(arguments[0], sender, out TABGPlayerServer? target)) { return; }
 
         ServerClient world = WorldHelper.GetWorld();
@@ -98,6 +71,26 @@ public static class AdminCommands {
         PlayerInteractionHelper.PrivateMessageOrServerLog($"Banned {target.PlayerName} {duration}.", sender);
     }
 
+    [ChatCommand("ipban", "Bans a players IP address from the server. Usage: /ipban <player_name|player_id> [reason] [duration_in_minutes]", 10)]
+    public static void IpBanCommand(string[] arguments, TABGPlayerServer? sender) {
+        if (!TryParseBanArguments(arguments, "Usage: /ipban <player_name|player_id> [reason] [duration_in_minutes]", sender, out string? reason, out DateTime? expires)) { return; }
+        if (!TryResolveModerationTarget(arguments[0], sender, out TABGPlayerServer? target)) { return; }
+
+        if (!SearchHelper.TryGetPlayerIP(target, out string? ipAddress)) {
+            PlayerInteractionHelper.PrivateMessageOrServerLog($"Could not find the IP address of {target.PlayerName}.", sender);
+            return;
+        }
+
+        ServerClient world = WorldHelper.GetWorld();
+
+        IpBanLog.SetBan(ipAddress, target.EpicUserName, reason, expires, sender?.PlayerName ?? "Server");
+        PlayerKickCommand.Run(target, world, expires.HasValue ? KickReason.TemporaryBanned : KickReason.PermanentBanned);
+
+        string duration = expires.HasValue ? $"until {expires.Value:u}" : "permanently";
+        Plugin.Logger.LogInfo($"{FormatSender(sender)} IP banned {target.PlayerName} ({ipAddress}) {duration}. Reason: {reason ?? "none"}");
+        PlayerInteractionHelper.PrivateMessageOrServerLog($"IP banned {target.PlayerName} {duration}.", sender);
+    }
+
     [ChatCommand("broadcast", "Sends a message to everybody. Usage: /broadcast <message>", 10)]
     public static void BroadcastCommand(string[] arguments, TABGPlayerServer? sender) {
         if (arguments.Length < 1) {
@@ -108,6 +101,37 @@ public static class AdminCommands {
         string message = TextHelper.Reformat(string.Join(" ", arguments));
         foreach (TABGPlayerServer player in WorldHelper.GetWorld().GameRoomReference.PlayersAndSpectators()) { PlayerInteractionHelper.TraditionalPrivateMessage(player, message); }
         Plugin.Logger.LogInfo($"{FormatSender(sender)} broadcast: {message}");
+    }
+
+    private static bool TryParseBanArguments(string[] arguments, string usage, TABGPlayerServer? sender, out string? reason, out DateTime? expires) {
+        reason = null;
+        expires = null;
+        if (arguments.Length < 1 || arguments.Length > 3) {
+            PlayerInteractionHelper.PrivateMessageOrServerLog(usage, sender);
+            return false;
+        }
+
+        for (int i = 1; i < arguments.Length; i++) {
+            string argument = arguments[i];
+            if (argument.Length == 0) { continue; }
+
+            if (expires == null && uint.TryParse(argument, out uint minutes)) {
+                if (minutes == 0) {
+                    PlayerInteractionHelper.PrivateMessageOrServerLog("Invalid duration specified. Must be a positive number of minutes.", sender);
+                    return false;
+                }
+                expires = DateTime.UtcNow.AddMinutes(minutes);
+            }
+            else if (reason == null) {
+                reason = argument;
+            }
+            else {
+                PlayerInteractionHelper.PrivateMessageOrServerLog(usage, sender);
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool TryResolveModerationTarget(string argument, TABGPlayerServer? sender, [NotNullWhen(true)] out TABGPlayerServer? target) {
