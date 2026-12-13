@@ -59,6 +59,10 @@ public class SessionEntry {
     public uint? PingMin { get; set; }
     public uint? PingAvg { get; set; }
     public uint? PingMax { get; set; }
+    public ulong? PacketsSent { get; set; }
+    public ulong? PacketsLost { get; set; }
+    public float? PacketLossAvg { get; set; }
+    public float? PacketLossMax { get; set; }
 }
 
 public class MessageEntry {

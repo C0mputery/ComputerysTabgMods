@@ -48,14 +48,11 @@ public static class SearchHelper {
         return false;
     }
 
-    public static bool TryGetPlayerPing(TABGPlayerServer player, out uint ping) {
+    public static bool TryGetPlayerPeer(TABGPlayerServer player, out Peer peer) {
         if (ServerClient.m_Server is EnetServer server) {
-            if (server.m_IndexToENetPeerDic.TryGetValue(player.PlayerIndex, out Peer enetPeer) && enetPeer.IsSet) {
-                ping = enetPeer.RoundTripTime;
-                return true;
-            }
+            if (server.m_IndexToENetPeerDic.TryGetValue(player.PlayerIndex, out peer) && peer.IsSet) { return true; }
         }
-        ping = 0;
+        peer = default;
         return false;
     }
 
