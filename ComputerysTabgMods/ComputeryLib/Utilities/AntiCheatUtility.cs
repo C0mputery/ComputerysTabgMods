@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Reflection.Emit;
 using ComputeryLib.Helpers;
 using ComputeryLib.Visitors;
@@ -17,24 +18,25 @@ public static class AntiCheatUtility {
     [HarmonyPrefix]
     [HarmonyPatch(typeof(ItemDropCommand), nameof(ItemDropCommand.Run))]
     [HarmonyPatch(typeof(ItemThrownCommand), nameof(ItemThrownCommand.Run))]
-    private static bool DropThrowPrefix(byte[] msgData, ServerClient world, byte sender) {
+    private static bool DropThrowPrefix(byte[] msgData, ServerClient world, byte sender, MethodBase __originalMethod) {
         const int itemIdentifierOffset = 1;
         const int itemCountOffset = 5;
 
         TABGPlayerServer? player = world.GameRoomReference.FindPlayer(sender);
         if (player == null) { return false; }
 
+        string action = __originalMethod.DeclaringType == typeof(ItemThrownCommand) ? "throw" : "drop";
         int itemIdentifier = BitConverter.ToInt32(msgData, itemIdentifierOffset);
         int requestedCount = BitConverter.ToInt32(msgData, itemCountOffset);
         int ownedCount = player.HasLoot(itemIdentifier);
         if (requestedCount <= 0 || ownedCount <= 0) {
-            Plugin.Logger.LogWarning($"Player {player.PlayerName} ({sender}) tried to drop/throw {requestedCount} of item {itemIdentifier} but has {ownedCount}. Duper.");
-            VisitorLog.RecordAntiCheatIncident(player.EpicUserName, AntiCheatIncidentType.DupeAttempt, $"Tried to drop/throw {requestedCount} of item {itemIdentifier} but had {ownedCount}");
+            Plugin.Logger.LogWarning($"Player {player.PlayerName} ({sender}) tried to {action} {requestedCount} of item {itemIdentifier} but has {ownedCount}. Duper.");
+            VisitorLog.RecordAntiCheatIncident(player.EpicUserName, AntiCheatIncidentType.DupeAttempt, $"Tried to {action} {requestedCount} of item {itemIdentifier} but had {ownedCount}");
             return false;
         }
         if (requestedCount > ownedCount) {
-            Plugin.Logger.LogWarning($"Player {player.PlayerName} ({sender}) tried to drop/throw {requestedCount} of item {itemIdentifier} but has {ownedCount}. Duper.");
-            VisitorLog.RecordAntiCheatIncident(player.EpicUserName, AntiCheatIncidentType.DupeAttempt, $"Tried to drop/throw {requestedCount} of item {itemIdentifier} but had {ownedCount}");
+            Plugin.Logger.LogWarning($"Player {player.PlayerName} ({sender}) tried to {action} {requestedCount} of item {itemIdentifier} but has {ownedCount}. Duper.");
+            VisitorLog.RecordAntiCheatIncident(player.EpicUserName, AntiCheatIncidentType.DupeAttempt, $"Tried to {action} {requestedCount} of item {itemIdentifier} but had {ownedCount}");
             Buffer.BlockCopy(BitConverter.GetBytes(ownedCount), 0, msgData, itemCountOffset, sizeof(int));
         }
 
