@@ -14,6 +14,7 @@ public static class PlayerStatsLog {
     internal static readonly string KillLogPath = Path.Combine(PersistentDataHelper.PersistentDataPath, "Kills.jsonl");
 
     private const float PingSampleInterval = 5f;
+    private const int StaleReceiveMilliseconds = 2000;
 
     private static readonly Dictionary<TABGPlayerServer, OpenSession> OpenSessions = [];
     private static float _nextPingSampleTime;
@@ -29,6 +30,11 @@ public static class PlayerStatsLog {
 
         foreach ((TABGPlayerServer player, OpenSession session) in OpenSessions) {
             if (!SearchHelper.TryGetPlayerPeer(player, out Peer peer)) { continue; }
+
+            if ((int)(Library.Time - peer.LastReceiveTime) > StaleReceiveMilliseconds) {
+                session.HasPacketBaseline = false;
+                continue;
+            }
 
             uint ping = peer.RoundTripTime;
             session.PingSamples++;
